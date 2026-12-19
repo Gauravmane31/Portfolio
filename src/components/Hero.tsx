@@ -40,7 +40,7 @@ export default function Hero() {
             variants={slideUp}
             className="mt-4 break-words pb-2 text-[clamp(2.35rem,8.2vw,6.8rem)] font-semibold leading-[0.94] tracking-[-0.045em] sm:mt-5"
           >
-            <span className="block">{site.name.split(' ')[0]}</span>
+            <span className="block">{site.name.split(' ')[0]}</span>{' '}
             <span className="text-gradient block">{site.name.split(' ').slice(1).join(' ')}</span>
           </motion.h1>
           <motion.p variants={slideUp} className="mt-4 font-mono text-[clamp(0.85rem,1.4vw,1rem)] text-violet sm:mt-5">
