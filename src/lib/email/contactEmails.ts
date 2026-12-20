@@ -1,7 +1,6 @@
 import 'server-only';
 import { Resend } from 'resend';
 import { getConfiguredSiteUrl } from '@/lib/seo';
-import { site } from '@/data/portfolio';
 
 export interface EmailConfig {
   apiKey: string;
@@ -143,33 +142,79 @@ export function buildOwnerNotificationEmail(
   return { subject: subjectLine, html, text: textLines.join('\n') };
 }
 
+const DEFAULT_PORTFOLIO_URL = 'https://gaurav-mane-portfolio.vercel.app/';
+
+function normalizePortfolioUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return DEFAULT_PORTFOLIO_URL;
+  return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+}
+
+/**
+ * Independent visitor acknowledgement template.
+ * Intentionally typed to accept only the visitor's name so message content,
+ * email address, internal IDs, timestamps, and admin links can never leak in.
+ */
 export function buildVisitorAckEmail(
-  payload: Pick<ContactEmailPayload, 'name' | 'subject'>,
+  payload: Pick<ContactEmailPayload, 'name'>,
+  portfolioUrl: string = DEFAULT_PORTFOLIO_URL,
 ): { subject: string; html: string; text: string } {
   const safeName = escapeHtml(payload.name);
-  const safeSubject = escapeHtml(payload.subject);
-  const safeSiteName = escapeHtml(site.name);
+  const resolvedUrl = normalizePortfolioUrl(portfolioUrl);
+  const safePortfolioUrl = escapeHtml(resolvedUrl);
 
-  const subjectLine = stripHeaderNewlines(`Thanks for reaching out — ${payload.subject}`).slice(0, 180);
+  const subjectLine = 'Thanks for reaching out! — Gaurav Mane';
 
   const html = `<!doctype html>
 <html lang="en">
-  <body style="margin:0;padding:0;background:#04111D;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F1F5F9;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#04111D;padding:32px 16px;">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtml(subjectLine)}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#04111D;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#F1F5F9;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#04111D;padding:32px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#071C2B;border:1px solid rgba(84,223,242,0.22);border-radius:16px;padding:28px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#071C2B;border:1px solid rgba(84,223,242,0.22);border-radius:16px;">
             <tr>
-              <td>
-                <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#54DFF2;font-family:monospace;">Enquiry Received</p>
-                <h1 style="margin:0 0 16px;font-size:20px;line-height:1.35;color:#F1F5F9;">Hi ${safeName}, thank you for getting in touch.</h1>
-                <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#CBD5E1;">
-                  Your message regarding <strong style="color:#F1F5F9;">${safeSubject}</strong> has been received safely.
+              <td style="padding:32px 28px;">
+                <p style="margin:0 0 10px;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:#54DFF2;font-family:'Courier New',Courier,monospace;">Message Received</p>
+                <h1 style="margin:0 0 20px;font-size:22px;line-height:1.35;font-weight:600;color:#F1F5F9;">Hi ${safeName},</h1>
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#E2E8F0;">
+                  Thank you for getting in touch!
                 </p>
-                <p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#CBD5E1;">
-                  I appreciate you reaching out and will follow up with a response once I have reviewed your note.
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#CBD5E1;">
+                  I&#39;ve successfully received your message through my portfolio. I appreciate you taking the time to reach out.
                 </p>
-                <p style="margin:20px 0 0;font-size:14px;color:#9AAAC0;">Best regards,<br /><strong style="color:#F1F5F9;">${safeSiteName}</strong></p>
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#CBD5E1;">
+                  I&#39;ll review your enquiry and get back to you as soon as possible.
+                </p>
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#CBD5E1;">
+                  In the meantime, feel free to explore my portfolio and projects.
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+                  <tr>
+                    <td style="border-radius:10px;background:#54DFF2;">
+                      <a href="${safePortfolioUrl}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#04111D;text-decoration:none;border-radius:10px;">Explore Portfolio</a>
+                    </td>
+                  </tr>
+                </table>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:20px;">
+                  <tr>
+                    <td>
+                      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#CBD5E1;">Best regards,</p>
+                      <p style="margin:0;font-size:14px;line-height:1.6;color:#F1F5F9;">
+                        <strong>Gaurav Mane</strong><br />
+                        <span style="color:#9AAAC0;">Computer Science &amp; Engineering Student</span><br />
+                        <span style="color:#9AAAC0;">Walchand College of Engineering, Sangli</span>
+                      </p>
+                      <p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#9AAAC0;">
+                        Portfolio: <a href="${safePortfolioUrl}" style="color:#54DFF2;text-decoration:none;">${safePortfolioUrl}</a>
+                      </p>
+                    </td>
+                  </tr>
+                </table>
               </td>
             </tr>
           </table>
@@ -182,11 +227,21 @@ export function buildVisitorAckEmail(
   const text = [
     `Hi ${payload.name},`,
     '',
-    `Thank you for getting in touch. Your message regarding "${payload.subject}" has been received safely.`,
-    'I appreciate you reaching out and will follow up with a response once I have reviewed your note.',
+    'Thank you for getting in touch!',
+    '',
+    "I've successfully received your message through my portfolio. I appreciate you taking the time to reach out.",
+    '',
+    "I'll review your enquiry and get back to you as soon as possible.",
+    '',
+    'In the meantime, feel free to explore my portfolio and projects.',
     '',
     'Best regards,',
-    site.name,
+    '',
+    'Gaurav Mane',
+    'Computer Science & Engineering Student',
+    'Walchand College of Engineering, Sangli',
+    '',
+    `Portfolio: ${resolvedUrl}`,
   ].join('\n');
 
   return { subject: subjectLine, html, text };
@@ -282,6 +337,7 @@ export interface SendNotificationsDeps {
   ) => Promise<{ error: EmailSendError | null }>;
   retryOptions?: RetryOptions;
   adminUrl?: string | null;
+  portfolioUrl?: string;
 }
 
 /**
@@ -323,9 +379,10 @@ export async function sendContactNotifications(
 
   const siteUrl = getConfiguredSiteUrl();
   const adminUrl = deps.adminUrl !== undefined ? deps.adminUrl : siteUrl ? `${siteUrl}/admin` : null;
+  const portfolioUrl = deps.portfolioUrl ?? (siteUrl ? `${siteUrl}/` : DEFAULT_PORTFOLIO_URL);
 
   const ownerTemplate = buildOwnerNotificationEmail(payload, adminUrl);
-  const visitorTemplate = buildVisitorAckEmail(payload);
+  const visitorTemplate = buildVisitorAckEmail(payload, portfolioUrl);
 
   const [ownerResult, visitorResult] = await Promise.all([
     sendEmailWithRetry(

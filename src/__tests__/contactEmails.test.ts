@@ -46,17 +46,75 @@ describe('Contact Email Escaping & Templates', () => {
     expect(mail.html).not.toContain('<script>');
     expect(mail.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(mail.html).toContain('grace@visitor.org');
+    expect(mail.html).toContain('Line 1 with &lt;b&gt;HTML&lt;/b&gt;');
     expect(mail.html).toContain('https://portfolio.dev/admin');
+    expect(mail.html).toContain('Open Admin Dashboard');
     expect(mail.html).toContain('2026-12-19T12:00:00.000Z');
+    expect(mail.text).toContain('https://portfolio.dev/admin');
+    expect(mail.text).toContain('Line 1 with <b>HTML</b>');
   });
 
-  it('builds visitor acknowledgement without admin info or promised response window', () => {
-    const mail = buildVisitorAckEmail(BASE_PAYLOAD);
+  it('builds independent visitor acknowledgement without admin details, message, IDs, or statuses', () => {
+    const mail = buildVisitorAckEmail(BASE_PAYLOAD, 'https://gaurav-mane-portfolio.vercel.app/');
+    expect(mail.subject).toBe('Thanks for reaching out! — Gaurav Mane');
+
+    // Escaped visitor greeting, thank-you copy, signature, and portfolio link
     expect(mail.html).not.toContain('<script>');
-    expect(mail.html).not.toContain('/admin');
-    expect(mail.html).not.toContain('owner@verified-domain.example');
+    expect(mail.html).toContain('Hi Grace &lt;script&gt;alert(1)&lt;/script&gt;,');
+    expect(mail.html).toContain('Thank you for getting in touch!');
+    expect(mail.html).toContain('Explore Portfolio');
+    expect(mail.html).toContain('https://gaurav-mane-portfolio.vercel.app/');
+    expect(mail.html).toContain('Walchand College of Engineering, Sangli');
+    expect(mail.text).toContain('Hi Grace <script>alert(1)</script>,');
+    expect(mail.text).toContain('Thank you for getting in touch!');
+    expect(mail.text).toContain("I've successfully received your message through my portfolio.");
+    expect(mail.text).toContain('Portfolio: https://gaurav-mane-portfolio.vercel.app/');
+
+    // Must never contain admin links/buttons, submitted message, email, timestamp, IDs, or statuses
+    for (const content of [mail.subject, mail.html, mail.text]) {
+      expect(content).not.toContain('/admin');
+      expect(content).not.toContain('Open Admin Dashboard');
+      expect(content).not.toContain(BASE_PAYLOAD.message);
+      expect(content).not.toContain('Line 1 with');
+      expect(content).not.toContain(BASE_PAYLOAD.email);
+      expect(content).not.toContain(BASE_PAYLOAD.subject);
+      expect(content).not.toContain(BASE_PAYLOAD.messageId);
+      expect(content).not.toContain(BASE_PAYLOAD.submittedAt);
+      expect(content).not.toContain('email_delivery_status');
+      expect(content).not.toContain('owner@verified-domain.example');
+      expect(content).not.toContain('partial');
+      expect(content).not.toContain('supabase');
+    }
     expect(mail.text.toLowerCase()).not.toMatch(/24 hours|48 hours|within \d+/);
-    expect(mail.text).toContain('received');
+  });
+
+  it('sends completely independent owner and visitor templates in sendContactNotifications', async () => {
+    const sent = new Map<string, { to: string; subject: string; html: string; text: string }>();
+    const res = await sendContactNotifications(BASE_PAYLOAD, {
+      config: TEST_CONFIG,
+      adminUrl: 'https://gaurav-mane-portfolio.vercel.app/admin',
+      portfolioUrl: 'https://gaurav-mane-portfolio.vercel.app/',
+      retryOptions: { maxAttempts: 1 },
+      sendFn: async (email, key) => {
+        sent.set(key, { to: email.to, subject: email.subject, html: email.html, text: email.text });
+        return { error: null };
+      },
+    });
+
+    expect(res.status).toBe('sent');
+    const owner = sent.get('contact-uuid-test-001-owner')!;
+    const visitor = sent.get('contact-uuid-test-001-visitor')!;
+    expect(owner.to).toBe(TEST_CONFIG.ownerEmail);
+    expect(owner.html).toContain('Open Admin Dashboard');
+    expect(owner.html).toContain('/admin');
+
+    expect(visitor.to).toBe(BASE_PAYLOAD.email);
+    expect(visitor.subject).toBe('Thanks for reaching out! — Gaurav Mane');
+    expect(visitor.html).not.toContain('/admin');
+    expect(visitor.html).not.toContain('Open Admin Dashboard');
+    expect(visitor.text).not.toContain('/admin');
+    expect(visitor.text).not.toContain('Line 1 with');
+    expect(visitor.text).not.toContain(BASE_PAYLOAD.messageId);
   });
 
   it('returns null config gracefully when env vars are missing or malformed', () => {
