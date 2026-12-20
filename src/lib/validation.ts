@@ -7,6 +7,7 @@ export type ContactStatus = (typeof CONTACT_STATUSES)[number];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Strips control characters and angle brackets, trims and caps length. */
 export function sanitize(value: unknown, max: number, multiline = false): string {
@@ -16,6 +17,10 @@ export function sanitize(value: unknown, max: number, multiline = false): string
 
 export function isValidContactStatus(value: unknown): value is ContactStatus {
   return typeof value === 'string' && (CONTACT_STATUSES as readonly string[]).includes(value);
+}
+
+export function isValidUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value);
 }
 
 export function isValidSlug(value: string): boolean {

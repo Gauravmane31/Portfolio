@@ -12,11 +12,41 @@ import {
   hashIdentifier,
 } from '@/lib/supabase/security';
 import {
+  type ContactStatus,
   isValidContactStatus,
   isValidSlug,
+  isValidUuid,
   sanitize,
   validateSafeUrl,
 } from '@/lib/validation';
+
+export type AdminMessageActionErrorCode =
+  | 'unauthorized'
+  | 'config_missing'
+  | 'invalid_input'
+  | 'not_found'
+  | 'db_error';
+
+export type AdminMessageActionResult =
+  | {
+      ok: true;
+      id: string;
+      status?: ContactStatus;
+      read_at?: string | null;
+      message: string;
+    }
+  | {
+      ok: false;
+      code: AdminMessageActionErrorCode;
+      message: string;
+    };
+
+const STATUS_SUCCESS_MESSAGES: Record<ContactStatus, string> = {
+  new: 'Message marked as new.',
+  read: 'Message marked as read.',
+  replied: 'Message marked as replied.',
+  archived: 'Message archived.',
+};
 
 const MAGIC_LINK_WINDOW_SECONDS = 15 * 60;
 const MAGIC_LINK_MAX_PER_IP = 5;
@@ -201,34 +231,185 @@ export async function upsertProject(formData: FormData) {
   revalidatePath(`/projects/${slug}`);
 }
 
-export async function updateMessageStatus(formData: FormData) {
-  const db = await requireAdmin();
-  const id = sanitize(formData.get('id'), 64);
-  const status = formData.get('status');
-  if (!id || !isValidContactStatus(status)) redirect('/admin?error=invalid_input');
-
-  const payload = {
-    status,
-    read_at: status === 'new' ? null : new Date().toISOString(),
-  };
-
-  const { error } = await db.from('contact_messages').update(payload).eq('id', id);
-  if (error) {
-    console.error('[admin] updateMessageStatus failed:', error.message);
-    redirect('/admin?error=db_error');
+async function authorizeAdminMessageAction() {
+  const user = await getAdminUser();
+  if (!user) {
+    return {
+      ok: false as const,
+      result: {
+        ok: false as const,
+        code: 'unauthorized' as const,
+        message: 'Your admin session is invalid or expired. Please sign in again.',
+      },
+    };
   }
-  revalidatePath('/admin');
+  const db = getAdminClient();
+  if (!db) {
+    console.error('[admin] service-role client unavailable');
+    return {
+      ok: false as const,
+      result: {
+        ok: false as const,
+        code: 'config_missing' as const,
+        message: 'Database configuration is unavailable. Please check server environment variables.',
+      },
+    };
+  }
+  return { ok: true as const, db };
 }
 
-export async function deleteMessage(formData: FormData) {
-  const db = await requireAdmin();
-  const id = sanitize(formData.get('id'), 64);
-  if (!id) redirect('/admin?error=invalid_input');
+export async function updateMessageStatus(formData: FormData): Promise<AdminMessageActionResult> {
+  try {
+    const auth = await authorizeAdminMessageAction();
+    if (!auth.ok) return auth.result;
+    const { db } = auth;
 
-  const { error } = await db.from('contact_messages').delete().eq('id', id);
-  if (error) {
-    console.error('[admin] deleteMessage failed:', error.message);
-    redirect('/admin?error=db_error');
+    const id = sanitize(formData.get('id'), 64);
+    const status = formData.get('status');
+    if (!isValidUuid(id) || !isValidContactStatus(status)) {
+      return {
+        ok: false,
+        code: 'invalid_input',
+        message: 'Invalid message ID or status value.',
+      };
+    }
+
+    const { data: existing, error: fetchError } = await db
+      .from('contact_messages')
+      .select('id, status, read_at')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchError) {
+      console.error(
+        '[admin] updateMessageStatus lookup failed:',
+        `code=${fetchError.code ?? 'unknown'}`,
+        fetchError.message,
+      );
+      return {
+        ok: false,
+        code: 'db_error',
+        message: 'Unable to load the message from the database. Please try again.',
+      };
+    }
+
+    if (!existing) {
+      return {
+        ok: false,
+        code: 'not_found',
+        message: 'This message could not be found. It may have already been deleted.',
+      };
+    }
+
+    const payload: { status: ContactStatus; read_at?: string | null } =
+      status === 'read'
+        ? { status: 'read', read_at: existing.read_at ?? new Date().toISOString() }
+        : status === 'new'
+          ? { status: 'new', read_at: null }
+          : { status };
+
+    const { data, error } = await db
+      .from('contact_messages')
+      .update(payload)
+      .eq('id', id)
+      .select('id, status, read_at');
+
+    if (error) {
+      console.error(
+        '[admin] updateMessageStatus failed:',
+        `code=${error.code ?? 'unknown'}`,
+        error.message,
+      );
+      return {
+        ok: false,
+        code: 'db_error',
+        message: 'Failed to update message status. Please try again.',
+      };
+    }
+
+    if (!data || data.length === 0) {
+      return {
+        ok: false,
+        code: 'not_found',
+        message: 'This message could not be found. It may have already been deleted.',
+      };
+    }
+
+    const updated = data[0];
+    revalidatePath('/admin');
+    return {
+      ok: true,
+      id: String(updated.id),
+      status: isValidContactStatus(updated.status) ? updated.status : status,
+      read_at: typeof updated.read_at === 'string' ? updated.read_at : null,
+      message: STATUS_SUCCESS_MESSAGES[status],
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unexpected_error';
+    console.error('[admin] updateMessageStatus exception:', msg);
+    return {
+      ok: false,
+      code: 'db_error',
+      message: 'An unexpected error occurred while updating the message. Please try again.',
+    };
   }
-  revalidatePath('/admin');
+}
+
+export async function deleteMessage(formData: FormData): Promise<AdminMessageActionResult> {
+  try {
+    const auth = await authorizeAdminMessageAction();
+    if (!auth.ok) return auth.result;
+    const { db } = auth;
+
+    const id = sanitize(formData.get('id'), 64);
+    if (!isValidUuid(id)) {
+      return {
+        ok: false,
+        code: 'invalid_input',
+        message: 'Invalid message ID.',
+      };
+    }
+
+    const { data, error } = await db
+      .from('contact_messages')
+      .delete()
+      .eq('id', id)
+      .select('id');
+
+    if (error) {
+      console.error(
+        '[admin] deleteMessage failed:',
+        `code=${error.code ?? 'unknown'}`,
+        error.message,
+      );
+      return {
+        ok: false,
+        code: 'db_error',
+        message: 'Failed to delete message. Please try again.',
+      };
+    }
+
+    if (!data || data.length === 0) {
+      return {
+        ok: false,
+        code: 'not_found',
+        message: 'This message could not be found. It may have already been deleted.',
+      };
+    }
+
+    revalidatePath('/admin');
+    return {
+      ok: true,
+      id: String(data[0].id),
+      message: 'Message deleted.',
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unexpected_error';
+    console.error('[admin] deleteMessage exception:', msg);
+    return {
+      ok: false,
+      code: 'db_error',
+      message: 'An unexpected error occurred while deleting the message. Please try again.',
+    };
+  }
 }

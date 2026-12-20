@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getAdminUser } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isValidContactStatus } from '@/lib/validation';
+import AdminMessagesPanel, {
+  type AdminContactMessage,
+} from '@/components/admin/AdminMessagesPanel';
 import {
   addTestimonial,
-  deleteMessage,
   deleteTestimonial,
   sendMagicLink,
   setApproved,
   signOut,
-  updateMessageStatus,
   upsertProject,
 } from '@/app/actions/admin';
 
@@ -24,21 +24,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_input: 'One or more fields were missing or invalid.',
   invalid_url: 'Rejected unsafe or malformed URL. Use http(s):// links (or relative / paths where supported).',
   db_error: 'The database operation failed. Please check server logs and try again.',
-};
-
-const STATUS_BADGE: Record<string, string> = {
-  new: 'border-cyan/50 bg-cyan/10 text-cyan',
-  read: 'border-white/20 bg-white/5 text-ink/90',
-  replied: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300',
-  archived: 'border-white/10 bg-white/[0.03] text-muted',
-};
-
-const EMAIL_BADGE: Record<string, string> = {
-  sent: 'border-emerald-400/30 text-emerald-300',
-  partial: 'border-amber-400/40 text-amber-200',
-  failed: 'border-red-400/40 text-red-200',
-  skipped: 'border-white/15 text-muted',
-  pending: 'border-cyan/25 text-cyan/80',
 };
 
 type AdminSearchParams = { sent?: string; authError?: string; error?: string; status?: string };
@@ -90,19 +75,19 @@ export default async function AdminPage({ searchParams }: { searchParams: AdminS
   if (testimonials?.error) console.error('[admin] testimonials query failed:', testimonials.error.message);
   if (projects?.error) console.error('[admin] projects query failed:', projects.error.message);
 
-  const allMessages = messages?.data ?? [];
+  const allMessages: AdminContactMessage[] = (messages?.data ?? []).map((m) => ({
+    id: String(m.id),
+    name: String(m.name ?? ''),
+    email: String(m.email ?? ''),
+    subject: String(m.subject ?? ''),
+    message: String(m.message ?? ''),
+    status: isValidContactStatus(m.status) ? m.status : 'new',
+    read_at: typeof m.read_at === 'string' ? m.read_at : null,
+    email_delivery_status:
+      typeof m.email_delivery_status === 'string' ? m.email_delivery_status : null,
+    created_at: String(m.created_at ?? ''),
+  }));
   const activeFilter = isValidContactStatus(searchParams.status) ? searchParams.status : 'all';
-  const statusCounts = {
-    all: allMessages.length,
-    new: allMessages.filter((m) => (m.status ?? 'new') === 'new').length,
-    read: allMessages.filter((m) => m.status === 'read').length,
-    replied: allMessages.filter((m) => m.status === 'replied').length,
-    archived: allMessages.filter((m) => m.status === 'archived').length,
-  };
-  const filteredMessages =
-    activeFilter === 'all'
-      ? allMessages
-      : allMessages.filter((m) => (m.status ?? 'new') === activeFilter);
 
   return (
     <section className="mx-auto max-w-5xl space-y-14 px-5 pb-24 pt-28">
@@ -127,82 +112,7 @@ export default async function AdminPage({ searchParams }: { searchParams: AdminS
         </p>
       )}
 
-      <div>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Contact messages ({filteredMessages.length})</h2>
-          <nav aria-label="Filter messages by status" className="flex flex-wrap gap-1.5">
-            {(['all', 'new', 'read', 'replied', 'archived'] as const).map((tab) => (
-              <Link
-                key={tab}
-                href={tab === 'all' ? '/admin' : `/admin?status=${tab}`}
-                className={`rounded-full border px-3 py-1 font-mono text-[11px] capitalize transition ${
-                  activeFilter === tab
-                    ? 'border-cyan/60 bg-cyan/15 text-cyan'
-                    : 'border-white/10 text-muted hover:border-cyan/30 hover:text-ink'
-                }`}
-              >
-                {tab} ({statusCounts[tab]})
-              </Link>
-            ))}
-          </nav>
-        </div>
-
-        <ul className="space-y-3">
-          {filteredMessages.map((m) => {
-            const status = isValidContactStatus(m.status) ? m.status : 'new';
-            const emailStatus =
-              typeof m.email_delivery_status === 'string' && EMAIL_BADGE[m.email_delivery_status]
-                ? m.email_delivery_status
-                : null;
-            return (
-              <li key={m.id} className={`card p-4 ${status === 'new' ? 'border-cyan/35' : ''}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <p>
-                    <strong>{m.name}</strong> · <a className="text-cyan" href={`mailto:${m.email}`}>{m.email}</a>
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${STATUS_BADGE[status]}`}
-                    >
-                      {status}
-                    </span>
-                    {emailStatus && (
-                      <span
-                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${EMAIL_BADGE[emailStatus]}`}
-                      >
-                        email: {emailStatus}
-                      </span>
-                    )}
-                    <time className="font-mono text-xs text-muted">{new Date(m.created_at).toLocaleString()}</time>
-                  </div>
-                </div>
-                <p className="mt-1 font-medium">{m.subject}</p>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{m.message}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(['new', 'read', 'replied', 'archived'] as const)
-                    .filter((nextStatus) => nextStatus !== status)
-                    .map((nextStatus) => (
-                      <form key={nextStatus} action={updateMessageStatus}>
-                        <input type="hidden" name="id" value={m.id} />
-                        <input type="hidden" name="status" value={nextStatus} />
-                        <button className={btn}>Mark {nextStatus}</button>
-                      </form>
-                    ))}
-                  <form action={deleteMessage}>
-                    <input type="hidden" name="id" value={m.id} />
-                    <button className={`${btn} border-red-400/30 text-red-200 hover:border-red-400`}>Delete</button>
-                  </form>
-                </div>
-              </li>
-            );
-          })}
-          {!filteredMessages.length && (
-            <li className="text-sm text-muted">
-              {activeFilter === 'all' ? 'No messages yet.' : `No ${activeFilter} messages.`}
-            </li>
-          )}
-        </ul>
-      </div>
+      <AdminMessagesPanel initialMessages={allMessages} initialFilter={activeFilter} />
 
       <div>
         <h2 className="mb-4 text-xl font-semibold">Testimonials</h2>
