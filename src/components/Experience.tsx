@@ -33,9 +33,11 @@ export default function Experience() {
             <GlowButton href={`/work/${e.slug}`} variant="primary">
               Inspect Showcase <ArrowUpRight size={16} aria-hidden />
             </GlowButton>
-            <GlowButton href={e.liveUrl} todoLabel="TODO: add the Shree Balaji Bhel live URL">
-              <ExternalLink size={16} aria-hidden /> Live Site
-            </GlowButton>
+            {e.liveUrl && (
+              <GlowButton href={e.liveUrl}>
+                <ExternalLink size={16} aria-hidden /> Live Site
+              </GlowButton>
+            )}
           </div>
         </div>
         <Link

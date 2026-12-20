@@ -89,14 +89,20 @@ export default function ProjectCard({ project, index }: { project: Project; inde
             <li key={t} className="chip">{t}</li>
           ))}
         </ul>
-        <div className="relative z-10 mt-6 flex flex-wrap gap-3">
-          <GlowButton href={project.github}>
-            <Github size={16} aria-hidden /> GitHub
-          </GlowButton>
-          <GlowButton href={project.live}>
-            <ExternalLink size={16} aria-hidden /> {project.liveLabel}
-          </GlowButton>
-        </div>
+        {(project.github || project.live) && (
+          <div className="relative z-10 mt-6 flex flex-wrap gap-3">
+            {project.github && (
+              <GlowButton href={project.github}>
+                <Github size={16} aria-hidden /> GitHub
+              </GlowButton>
+            )}
+            {project.live && (
+              <GlowButton href={project.live}>
+                <ExternalLink size={16} aria-hidden /> {project.liveLabel}
+              </GlowButton>
+            )}
+          </div>
+        )}
       </div>
     </motion.article>
   );

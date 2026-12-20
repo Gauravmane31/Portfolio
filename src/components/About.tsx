@@ -27,7 +27,7 @@ export default function About() {
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center" role="img" aria-label="Profile photo placeholder">
                 <span className="font-mono text-6xl font-bold text-cyan sm:text-7xl">{site.initials}</span>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-muted">TODO · add public/profile.jpg</span>
+                <span className="font-mono text-[11px] uppercase tracking-widest text-muted">{site.name}</span>
               </div>
             )}
           </div>
