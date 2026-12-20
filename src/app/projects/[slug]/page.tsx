@@ -85,20 +85,20 @@ export default async function ProjectPage({ params }: Props) {
         <p className="eyebrow mt-6 sm:mt-8">{p.category}</p>
         <h1 className="mt-3 break-words text-[clamp(1.85rem,4.5vw,3rem)] font-bold leading-tight tracking-tight">{p.title}</h1>
         <p className="mt-5 break-words text-[clamp(1rem,1.5vw,1.125rem)] leading-relaxed text-ink/85">{p.summary}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <GlowButton href={p.github} variant="primary">
-            <Github size={16} aria-hidden /> GitHub
-          </GlowButton>
-          {p.live !== null ? (
-            <GlowButton href={p.live}>
-              <ExternalLink size={16} aria-hidden /> {p.liveLabel}
-            </GlowButton>
-          ) : p.slug !== 'forgesim' ? (
-            <GlowButton href={null} todoLabel={`TODO: add ${p.title} live URL`}>
-              <ExternalLink size={16} aria-hidden /> {p.liveLabel}
-            </GlowButton>
-          ) : null}
-        </div>
+        {(p.github || p.live) && (
+          <div className="mt-6 flex flex-wrap gap-3">
+            {p.github && (
+              <GlowButton href={p.github} variant="primary">
+                <Github size={16} aria-hidden /> GitHub
+              </GlowButton>
+            )}
+            {p.live && (
+              <GlowButton href={p.live}>
+                <ExternalLink size={16} aria-hidden /> {p.liveLabel}
+              </GlowButton>
+            )}
+          </div>
+        )}
       </Reveal>
 
       <Reveal className="mt-12 sm:mt-14">

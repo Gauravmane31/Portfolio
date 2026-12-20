@@ -63,7 +63,7 @@ export default function Placeholder({
   return (
     <div
       role="img"
-      aria-label={failed ? `Failed to load ${label} screenshot` : `Placeholder for ${label} screenshot (TODO: add image)`}
+      aria-label={failed ? `Failed to load ${label} screenshot` : `${label} preview unavailable`}
       className="aspect-[16/10] w-full min-w-0 overflow-hidden rounded-xl border border-white/10 bg-navy-800/80"
     >
       <div className="flex min-w-0 items-center gap-1.5 border-b border-white/10 px-3 py-2">
@@ -77,7 +77,7 @@ export default function Placeholder({
           <div key={i} className={`h-1.5 rounded-full sm:h-2 ${w} ${i % 3 === 0 ? 'bg-cyan/30' : i % 3 === 1 ? 'bg-violet/30' : 'bg-white/10'}`} />
         ))}
         <p className="pt-1 font-mono text-[10px] uppercase tracking-widest text-muted/60 sm:pt-2">
-          {failed ? 'Image unavailable' : 'TODO · screenshot'}
+          {failed ? 'Image unavailable' : 'Preview unavailable'}
         </p>
       </div>
     </div>

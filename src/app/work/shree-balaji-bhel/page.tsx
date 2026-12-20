@@ -63,11 +63,13 @@ export default function ShreeBalajiBhelPage() {
           <span>{e.note}</span>
         </p>
         <p className="mt-5 break-words text-[clamp(1rem,1.5vw,1.125rem)] leading-relaxed text-ink/85">{e.description}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <GlowButton href={e.liveUrl} variant="primary" todoLabel="TODO: add the Shree Balaji Bhel live URL">
-            <ExternalLink size={16} aria-hidden /> Live Website
-          </GlowButton>
-        </div>
+        {e.liveUrl && (
+          <div className="mt-6 flex flex-wrap gap-3">
+            <GlowButton href={e.liveUrl} variant="primary">
+              <ExternalLink size={16} aria-hidden /> Live Website
+            </GlowButton>
+          </div>
+        )}
       </Reveal>
 
       <Reveal className="mt-12 sm:mt-14">

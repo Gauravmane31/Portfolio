@@ -9,11 +9,10 @@ type Props = {
   type?: 'button' | 'submit';
   disabled?: boolean;
   download?: boolean;
-  todoLabel?: string;
   className?: string;
 };
 
-/** Button/link with scale hover and a cursor-following glow (desktop). href === null renders a disabled TODO state. */
+/** Button/link with scale hover and a cursor-following glow (desktop). Hides itself when href === null. */
 export default function GlowButton({
   href,
   children,
@@ -21,7 +20,6 @@ export default function GlowButton({
   type = 'button',
   disabled,
   download,
-  todoLabel,
   className = '',
 }: Props) {
   const base =
@@ -47,16 +45,7 @@ export default function GlowButton({
   );
 
   if (href === null) {
-    return (
-      <span
-        aria-disabled="true"
-        title={todoLabel ?? 'TODO: link not provided yet'}
-        className={`${base}cursor-not-allowed border border-dashed border-white/15 text-muted/70 ${className}`}
-      >
-        {children}
-        <span className="font-mono text-[10px] uppercase tracking-wider text-violet">TODO</span>
-      </span>
-    );
+    return null;
   }
   if (href && download) {
     return (

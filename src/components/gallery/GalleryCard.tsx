@@ -60,13 +60,11 @@ export default function GalleryCard({ item, onOpen }: Props) {
               <ImageIcon size={20} aria-hidden />
             </span>
             <p className="relative font-mono text-[11px] uppercase tracking-[0.2em] text-cyan/90">
-              {item.category} · Photo Slot
+              {item.category}
             </p>
-            {item.expectedPath && (
-              <p className="relative break-all font-mono text-[10px] text-muted/75">
-                TODO · add image to <span className="text-cyan">{item.expectedPath}</span>
-              </p>
-            )}
+            <p className="relative font-mono text-[11px] text-muted/80">
+              Photo coming soon
+            </p>
           </div>
         )}
       </div>

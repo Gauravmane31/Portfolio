@@ -75,7 +75,7 @@ export default function EventGallery({ items, eventTitle }: Props) {
             >
               <ImageIcon size={18} aria-hidden />
               <span className="font-mono text-[10px] uppercase tracking-wider text-muted">{item.title}</span>
-              <span className="break-all font-mono text-[9px] text-muted/60">TODO · {item.expectedDir}</span>
+              <span className="font-mono text-[10px] text-muted/70">Event photos coming soon</span>
             </div>
           ),
         )}
